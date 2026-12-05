@@ -1,0 +1,21 @@
+name: Rename to index
+on:
+  push:
+    paths:
+      - '.github/workflows/rename.yml'
+permissions:
+  contents: write
+jobs:
+  rename:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rename file to index.html
+        run: |
+          if [ -f sheng-ri-zhu-fu-wang-zhan.html ]; then
+            git mv sheng-ri-zhu-fu-wang-zhan.html index.html
+            git config user.name "biny8691-oss"
+            git config user.email "biny8691-oss@users.noreply.github.com"
+            git commit -m "Rename birthday page to index.html"
+            git push
+          fi
