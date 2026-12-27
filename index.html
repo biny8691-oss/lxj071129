@@ -139,6 +139,36 @@ main:has(#album.waiting){padding-bottom:12px;align-items:flex-start}
  .card,.winCard i,.answers button,#toAlbum,main,#sealed>button:last-child,#letterHint{animation:none;transition:none}
  .winCard i{display:none}
 }
+/* Use the same crop as the exposed frames on the two moving reels. */
+#strip figure img{max-height:none;height:auto;width:100%}
+#strip figure:not(:last-child) img{aspect-ratio:4/5;object-fit:cover}
+#strip figure:last-child img{aspect-ratio:auto;object-fit:contain}
+#strip figure{overflow-anchor:none}
+#handover{position:fixed;z-index:3;pointer-events:none;left:50%;top:0;transform:translateX(-50%);display:block}
+html.delivering,html.delivering body{overflow:hidden;overscroll-behavior:none}
+.delivering main{pointer-events:none;overflow-anchor:none}
+.delivering #toMail{opacity:0;transition:opacity .16s}
+.delivering #sealed{isolation:isolate;pointer-events:none}
+.delivering #mail{transform-origin:center 65%}
+.delivering .en,.delivering #sealed h2,.delivering #mail,.delivering #letterHint,.delivering #sealed>button:last-child{transition:none!important}
+#strip figure:nth-child(1) img{object-position:50% 20%}
+#strip figure:nth-child(2) img{object-position:50% 14%}
+#strip figure:nth-child(3) img{object-position:50% 56%}
+#strip figure:nth-child(4) img{object-position:50% 32%}
+#strip figure:nth-child(5) img{object-position:50% 89%}
+#strip figure:nth-child(6) img{object-position:50% 30%}
+#strip figure:nth-child(7) img{object-position:50% 30%}
+#strip figure:nth-child(8) img{object-position:12% 50%}
+#strip figure:nth-child(9) img{object-position:50% 38%}
+#strip figure:nth-child(10) img{object-position:50% 20%}
+#strip figure:nth-child(11) img{object-position:98% 50%}
+#strip figure:nth-child(12) img{object-position:50% 38%}
+#strip figure:nth-child(13) img{object-position:50% 24%}
+#strip figure:nth-child(14) img{object-position:50% 56%}
+#strip figure:nth-child(15) img{object-position:57% 50%}
+#strip figure:nth-child(16) img{object-position:50% 35%}
+#strip figure:nth-child(17) img{object-position:50% 30%}
+#strip figure:nth-child(18) img{object-position:50% 0%}
 </style>
 <button id="music" aria-label="播放音乐" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 17V6L20 3V15"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/><path class="slash" d="M3 3L21 21"/></svg></button><main><section id=home>
 <div class=en>Happy Birthday</div><h1>林萱静，十九岁生日快乐！</h1>
@@ -402,6 +432,45 @@ photos.forEach(([src,alt,caption],i)=>{
  const f=document.createElement('figure'),img=new Image(),c=document.createElement('figcaption'),num=document.createElement('small');
  img.alt=alt;img.src=src;c.textContent=caption;num.textContent='▸ '+String(i+1).padStart(2,'0')+' / 19';c.append(num);f.append(img,c);el('strip').append(f)
 });
+function drawFrameImage(a,img,x,y,w,h,uncropped=false){
+ if(!img.naturalWidth)return;
+ if(uncropped){a.drawImage(img,x,y,w,h);return}
+ const [px,py]=getComputedStyle(img).objectPosition.split(' ').map(v=>parseFloat(v)/100);
+ const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+ const sw=w/scale,sh=h/scale;
+ a.drawImage(img,(img.naturalWidth-sw)*px,(img.naturalHeight-sh)*py,sw,sh,x,y,w,h)
+}
+function paintSpool(a,texture,ratio,axisW,r,k,theta,centerRow){
+ const left=-axisW/2,right=axisW/2,back=k*r,tau=Math.PI*2,tw=texture.width,textureH=texture.height;
+ const clamp=(v,m,n)=>Math.max(m,Math.min(n,v));
+ const grad=(lo,hi,stops)=>{const g=a.createLinearGradient(0,lo,0,hi);for(const [p,v] of stops)g.addColorStop(p,v);return g};
+    a.save();a.translate(right,0);a.scale(Math.max(.001,k),1);a.rotate(-theta);
+    const disk=(rad,col)=>{a.fillStyle=col;a.beginPath();a.arc(0,0,rad,0,tau);a.fill()};
+    disk(r,'#36251c');
+    a.lineWidth=Math.max(1,r*.018);a.beginPath();
+    const total=tau*10,core=r*.30;
+    for(let t=0;t<=total;t+=.05){const rad=r-(r-core)*t/total;a.lineTo(rad*Math.cos(t),rad*Math.sin(t))}
+    a.strokeStyle='#a5825a';a.stroke();
+    a.lineWidth=.9;a.strokeStyle='#170f0a';a.scale(.966,.966);a.stroke();
+    disk(core*1.08,'#b59065');disk(core*.92,'#1f1712');disk(core*.74,'#110c09');
+    a.restore();
+    a.save();a.beginPath();a.ellipse(right,0,back,r,0,0,tau);a.clip();
+    a.fillStyle=grad(-r,r,[[0,'#fff3be4f'],[.4,'#865b2f15'],[.9,'#26160d60'],[1,'#11080588']]);a.fillRect(right-back,-r,2*back,2*r);a.restore();
+    // The texture moves up the front as the tab pulls film from the back.
+    const step=.66/ratio;
+    for(let y=-r;y<r;y+=step){
+     const phi=Math.asin(clamp((y+step/2)/r,-1,1));
+     const offset=back*Math.cos(phi), sx=left-offset;
+     const sy=(((centerRow+phi*r*tw/axisW)%textureH)+textureH)%textureH;
+     const rowH=step*tw/axisW/Math.max(.095,Math.cos(phi));
+     a.drawImage(texture,0,sy,tw,Math.min(rowH,textureH-sy),sx,y,axisW,step+.75/ratio)
+    }
+    a.beginPath();a.moveTo(left,-r);a.lineTo(right,-r);
+    a.ellipse(right,0,back,r,0,-Math.PI/2,-3*Math.PI/2,true);a.lineTo(left,r);
+    a.ellipse(left,0,back,r,0,Math.PI/2,3*Math.PI/2);a.closePath();
+    a.fillStyle=grad(-r,r,[[0,'#1c0e08f2'],[.07,'#341b10ab'],[.16,'#381e1450'],[.27,'#fff7de42'],[.34,'#ffdbc412'],[.52,'#401d101a'],[.8,'#24100a77'],[.93,'#180a04bc'],[1,'#1c100bea']]);
+    a.fill();a.strokeStyle='#462a1e';a.lineWidth=.75;a.stroke();
+}
 // The free end travels down the back of the roll. Map a strip of film to the
 // front by inverting the projected circle, then turn the visible cut edge.
 function createRoll(canvas,photo,second){
@@ -425,10 +494,7 @@ function createRoll(canvas,photo,second){
     a.fillStyle='#49342c';a.fillRect(0,0,stripW,stripH+1);
     let pw=stripW-2*hole;
     if(img?.naturalWidth){
-     const scale2=Math.min(pw/img.naturalWidth,frameH/img.naturalHeight);
-     let iw=scale2*img.naturalWidth,ih=scale2*img.naturalHeight;
-     a.fillStyle='#392821';a.fillRect(hole,25,pw,frameH);
-     a.drawImage(img,(stripW-iw)/2,25+(frameH-ih)/2,iw,ih);
+     drawFrameImage(a,img,hole,25,pw,frameH);
     }
     a.fillStyle='#fffaf1';
     for(let y=5;y<stripH-10;y+=23)for(const x of [7,stripW-19]){
@@ -483,34 +549,13 @@ function createRoll(canvas,photo,second){
    a.globalAlpha=1;
    a.fillStyle=grad(.82*r,r+28*scale,[[0,'#170d08ef'],[.43,'#170c0680'],[1,'#29120a00']]);
    a.fillRect(x,0,axisW,r+28*scale);a.restore();
+   if(open>.70 && photoEnd+cy<h){
+    a.save();a.globalAlpha=smooth((open-.70)/.29);
+    a.drawImage(texture,0,th,tw,th,x,photoEnd-25*c,axisW,stripH*c);a.restore()
+   }
    // Exposed edge of the wound acetate. The turns run into the hollow core.
    if(cy+r>-24){
-    a.save();a.translate(right,0);a.scale(Math.max(.001,k),1);a.rotate(-theta);
-    const disk=(rad,col)=>{a.fillStyle=col;a.beginPath();a.arc(0,0,rad,0,tau);a.fill()};
-    disk(r,'#36251c');
-    a.lineWidth=Math.max(1,r*.018);a.beginPath();
-    const total=tau*10,core=r*.30;
-    for(let t=0;t<=total;t+=.05){const rad=r-(r-core)*t/total;a.lineTo(rad*Math.cos(t),rad*Math.sin(t))}
-    a.strokeStyle='#a5825a';a.stroke();
-    a.lineWidth=.9;a.strokeStyle='#170f0a';a.scale(.966,.966);a.stroke();
-    disk(core*1.08,'#b59065');disk(core*.92,'#1f1712');disk(core*.74,'#110c09');
-    a.restore();
-    a.save();a.beginPath();a.ellipse(right,0,back,r,0,0,tau);a.clip();
-    a.fillStyle=grad(-r,r,[[0,'#fff3be4f'],[.4,'#865b2f15'],[.9,'#26160d60'],[1,'#11080588']]);a.fillRect(right-back,-r,2*back,2*r);a.restore();
-    // The texture moves up the front as the tab pulls film from the back.
-    const step=.66/ratio;
-    for(let y=-r;y<r;y+=step){
-     const phi=Math.asin(clamp((y+step/2)/r,-1,1));
-     const offset=back*Math.cos(phi), sx=left-offset;
-     const sy=(((th*.315+phi*r*tw/axisW+travel*tw/axisW)%(2*th))+2*th)%(2*th);
-     const rowH=step*tw/axisW/Math.max(.095,Math.cos(phi));
-     a.drawImage(texture,0,sy,tw,Math.min(rowH,2*th-sy),sx,y,axisW,step+.75/ratio)
-    }
-    a.beginPath();a.moveTo(left,-r);a.lineTo(right,-r);
-    a.ellipse(right,0,back,r,0,-Math.PI/2,-3*Math.PI/2,true);a.lineTo(left,r);
-    a.ellipse(left,0,back,r,0,Math.PI/2,3*Math.PI/2);a.closePath();
-    a.fillStyle=grad(-r,r,[[0,'#1c0e08f2'],[.07,'#341b10ab'],[.16,'#381e1450'],[.27,'#fff7de42'],[.34,'#ffdbc412'],[.52,'#401d101a'],[.8,'#24100a77'],[.93,'#180a04bc'],[1,'#1c100bea']]);
-    a.fill();a.strokeStyle='#462a1e';a.lineWidth=.75;a.stroke();
+    paintSpool(a,texture,ratio,axisW,r,k,theta,th*.356+travel*tw/axisW);
    }
    a.restore();
    const xTab=cx+back,yTab=cy+tail+skew*back;
@@ -622,7 +667,171 @@ function visit(id){
   navigating=false;
  },reduced.matches?0:295);
 }
-el('toMail').onclick=()=>visit('sealed');
+// A film texture is painted once, in the same coordinates as the on-screen album.
+function takeEndFrame(bounds,height,density){
+ const width=bounds.width;
+ const paper=document.createElement('canvas');
+ paper.width=Math.round(width*density);
+ const scale=paper.width/width;
+ const span=Math.min(bounds.height,height+width*.95);
+ paper.height=Math.ceil(span*scale);
+ const pen=paper.getContext('2d');
+ pen.scale(scale,scale);
+ const origin=bounds.bottom-span;
+ pen.fillStyle='#49342c';pen.fillRect(0,0,width,span+1);
+ pen.fillStyle='#fffaf1';
+ const step=23;
+ const start=bounds.top+5+Math.floor((origin-bounds.top-5)/step)*step;
+ for(let y=start;y<bounds.bottom-5;y+=step){
+  for(const x of [7,width-19])pen.fillRect(x,y-origin,12,Math.min(step*.58,bounds.bottom-5-y));
+ }
+ const last=frames[frames.length-1];
+ for(const img of frames){
+  const r=img.getBoundingClientRect();
+  if(r.bottom<origin-65)continue;
+  const x=r.left-bounds.left,y=r.top-origin;
+  pen.save();pen.beginPath();pen.roundRect(x,y,r.width,r.height,3);pen.clip();
+  pen.fillStyle='#392821';pen.fillRect(x,y,r.width,r.height);
+  if(img.naturalWidth)drawFrameImage(pen,img,x,y,r.width,r.height,img===last);
+  pen.restore();
+  const caption=img.nextElementSibling, counter=caption.querySelector('small');
+  const n=counter.getBoundingClientRect(),txt=caption.firstChild;
+  if(txt?.nodeType===3){
+   const style=getComputedStyle(caption);
+   pen.save();pen.font=style.fontSize+' '+style.fontFamily;pen.fillStyle=style.color;
+   pen.textBaseline='middle';pen.textAlign='left';
+   const range=document.createRange();range.selectNodeContents(txt);
+   const line=range.getBoundingClientRect();
+   pen.fillText(txt.data,line.left-bounds.left,line.top-origin+line.height/2+1,Math.max(1,n.left-r.left-7));pen.restore()
+  }
+  pen.save();pen.font='12px monospace';pen.letterSpacing='1px';pen.fillStyle='#e2b38a';
+  pen.textBaseline='middle';pen.textAlign='right';pen.fillText(counter.textContent,n.right-bounds.left,n.top-origin+n.height/2);pen.restore()
+ }
+ const end=last.getBoundingClientRect();
+ return {paper,span,focus:bounds.bottom-end.top-end.height/2}
+}
+
+// At the end of the album the loose strip feeds back onto the same spool.
+// The envelope is the real third page. The roll masks it until its edge is clear.
+function passToLetter(){
+ if(navigating||album.hidden||album.classList.contains('waiting'))return;
+ if(reduced.matches||!animation){visit('sealed');return}
+ navigating=true;
+ const doc=document.documentElement,post=el('sealed'),mail=el('mail');
+ const heading=post.querySelector('.en'),name=post.querySelector('h2');
+ const hint=el('letterHint'),backButton=post.lastElementChild;
+ const sheet=el('strip'),src=sheet.getBoundingClientRect();
+ const H=innerHeight,W=src.width,ratio=Math.min(2,devicePixelRatio||1);
+ const overlay=document.createElement('canvas');
+ overlay.id='handover';overlay.setAttribute('aria-hidden','true');
+ let request=0,guard=0,done=false,shown=false;
+ const hero=[heading,name,mail,hint,backButton];
+ function complete(){
+  if(done)return;
+  done=true;
+  clearTimeout(guard);cancelAnimationFrame(request);
+  window.removeEventListener('pagehide',complete);
+  window.removeEventListener('orientationchange',complete);
+  overlay.remove();
+  overlay.width=overlay.height=1;
+  for(const elem of hero){elem.style.removeProperty('opacity');elem.style.removeProperty('transform')}
+  post.style.removeProperty('clip-path');
+  album.hidden=true;post.hidden=false;post.inert=false;album.inert=false;
+  doc.classList.remove('delivering');
+  window.scrollTo(0,0);
+  navigating=false
+ }
+ switchTrack(2);
+ try{
+  const viewW=Math.min(innerWidth,W+170);
+  overlay.width=Math.ceil(viewW*ratio);overlay.height=Math.ceil(H*ratio);
+  overlay.style.width=viewW+'px';overlay.style.height=H+'px';
+  const a=overlay.getContext('2d');
+  if(!a)throw Error('No canvas');
+  const {paper,span,focus}=takeEndFrame(src,H,ratio);
+  const clamp=t=>Math.max(0,Math.min(1,t));
+  const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+  const tween=(f,t,p)=>f+(t-f)*p;
+  const travel=Math.max(1,src.bottom);
+  const radius=Math.min(W*.182,H*.118);
+  const meet=H*.519;
+  const axisX=viewW/2;
+  const goal=Math.min(.772,H*.69/W);
+  const endCenter=paper.height-focus*paper.width/W;
+  const topEdge=-Math.min(32,radius);
+  let postBounds,mailBounds;
+  guard=setTimeout(complete,3600);
+  window.addEventListener('pagehide',complete,{once:true});
+  window.addEventListener('orientationchange',complete,{once:true});
+  album.inert=true;post.inert=true;
+  doc.classList.add('delivering');
+  post.classList.remove('opening');mail.classList.remove('open');
+  const origin=performance.now();
+  function render(stamp){
+   if(done)return;
+   try{
+    const ms=Math.max(0,stamp-origin-140);
+    if(ms>=2480||reduced.matches){complete();return}
+    if(stamp-origin<140){request=requestAnimationFrame(render);return}
+    if(!shown){
+     shown=true;
+     for(const elem of hero)elem.style.opacity='0';
+     album.hidden=true;post.hidden=false;window.scrollTo(0,0);
+     document.body.appendChild(overlay);
+     postBounds=post.getBoundingClientRect();mailBounds=mail.getBoundingClientRect()
+    }
+    const wind=ease(ms/1390),rollDown=ease((ms-1540)/830);
+    const fold=ease((ms-265)/1140),turn=ease((ms-510)/860);
+    const phase=clamp((ms-1490)/890);
+    const y=tween(topEdge,meet,wind)+phase*phase*(H-meet+radius*1.8);
+    const scale=tween(1,goal,fold);
+    const r=tween(Math.min(20,radius*.5),radius,ease(ms/1150));
+    const axis=scale*W,tilt=turn*.055-rollDown*.14;
+    const side=.395*turn;
+    const offset=r*side;
+    const bottom=tween(travel,meet-6,fold);
+    const loose=Math.max(0,(bottom-y)/scale);
+    const cx=axisX+rollDown*viewW*.08;
+    const spun=travel-loose;
+    const row=endCenter-Math.max(0,loose-focus*(1-wind))*paper.width/W;
+    a.setTransform(ratio,0,0,ratio,0,0);a.clearRect(0,0,viewW,H);
+    a.save();
+    a.translate(cx,y);a.rotate(tilt);
+    if(loose>0){
+     const length=Math.min(loose,span);
+     const srcH=length*paper.width/W;
+     const x=offset-axis*.5;
+     a.save();a.shadowBlur=14*ratio;a.shadowColor='#67382222';a.shadowOffsetY=6*ratio;
+     a.drawImage(paper,0,Math.max(0,paper.height-srcH),paper.width,srcH,x,0,axis,length*scale);
+     a.restore();
+     const shadow=a.createLinearGradient(0,r*.70,0,r+24);
+     shadow.addColorStop(0,'#24150cda');shadow.addColorStop(.53,'#24150c70');shadow.addColorStop(1,'#24150c00');
+     a.fillStyle=shadow;a.fillRect(x,0,axis,Math.min(length*scale,r+24))
+    }
+    a.save();a.shadowColor='#5b351834';a.shadowBlur=18*ratio;a.shadowOffsetY=9*ratio;
+    a.fillStyle='#412f27';a.beginPath();a.roundRect(-axis*.49,-r*.92,axis*.98,1.84*r,Math.min(r*.45,13));a.fill();a.restore();
+    paintSpool(a,paper,ratio,axis,r,side,-spun/Math.max(radius,20),row);
+    a.restore();
+    const emerge=clamp((ms-1220)/865), lift=1-Math.pow(1-emerge,3);
+    const settle=Math.sin(Math.PI*emerge)*Math.sin(Math.PI*emerge);
+    const start=meet-mailBounds.top-mailBounds.height*.23;
+    mail.style.opacity=String(ease((ms-1230)/400));
+    mail.style.transform='translateY('+(start*(1-lift)-10*settle)+'px) rotate('+(-6*(1-lift)+1.7*settle)+'deg) scale('+(.75+lift*.25)+')';
+    const edge=Math.max(0,postBounds.bottom-y+4);
+    post.style.clipPath='inset(-120px -60px '+edge+'px -60px)';
+    for(const [elem,begin] of [[heading,1280],[name,1410],[hint,1830],[backButton,1950]]){
+     const show=ease((ms-begin)/450);
+     elem.style.opacity=String(show);
+     if(elem!==hint)elem.style.transform='translateY('+((1-show)*12)+'px)'+(elem===heading?' rotate(-3deg)':'')
+    }
+    request=requestAnimationFrame(render)
+   }catch(err){complete()}
+  }
+  request=requestAnimationFrame(render)
+ }catch{complete()}
+}
+
+el('toMail').onclick=passToLetter;
 el('mail').onclick=async function(){
  if(this.classList.contains('open')||navigating)return;
  el('sealed').classList.add('opening');
